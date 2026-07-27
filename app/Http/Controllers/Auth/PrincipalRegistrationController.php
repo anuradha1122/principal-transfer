@@ -9,7 +9,6 @@ use App\Models\PrincipalProfile;
 use App\Models\PrincipalRegistry;
 use App\Models\User;
 use App\Services\NicService;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -201,8 +200,7 @@ class PrincipalRegistrationController extends Controller
                     );
 
                 if (
-                    ! $registry
-                        ->isAvailableForRegistration()
+                    ! $registry->isAvailableForRegistration()
                 ) {
                     throw ValidationException::withMessages([
                         'registration' => 'This NIC has already been registered or disabled.',
@@ -213,8 +211,11 @@ class PrincipalRegistrationController extends Controller
 
                 $user = User::create([
                     'name' => $validated['name'],
-                    'email' => $validated['email'],
+                    'email' => strtolower(
+                        $validated['email']
+                    ),
                     'password' => $validated['password'],
+                    'email_verified_at' => now(),
                     'is_active' => true,
                 ]);
 
@@ -222,7 +223,7 @@ class PrincipalRegistrationController extends Controller
 
                 $registry->update([
                     'full_name' => $registry->full_name
-                            ?: $validated['name'],
+                        ?: $validated['name'],
                     'registered_user_id' => $user->id,
                     'registration_status' => 'registered',
                     'registered_at' => now(),
@@ -234,7 +235,7 @@ class PrincipalRegistrationController extends Controller
                     'nic' => $registry->normalized_nic,
                     'employee_number' => $registry->employee_number,
                     'full_name' => $registry->full_name
-                            ?: $validated['name'],
+                        ?: $validated['name'],
                     'name_with_initials' => $registry->name_with_initials,
                     'service_category' => 'Sri Lanka Principals Service',
                     'employment_status' => 'Active',
@@ -249,14 +250,12 @@ class PrincipalRegistrationController extends Controller
             'principal_registration'
         );
 
-        event(new Registered($user));
-
         Auth::login($user);
 
         $request->session()->regenerate();
 
         return redirect()->route(
-            'verification.notice'
+            'dashboard'
         );
     }
 
@@ -299,7 +298,10 @@ class PrincipalRegistrationController extends Controller
 
         return hash_equals(
             $registration['token_hash'],
-            hash('sha256', $token)
+            hash(
+                'sha256',
+                $token
+            )
         );
     }
 }

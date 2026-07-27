@@ -17,8 +17,9 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
-    public function index(Request $request): Response
-    {
+    public function index(
+        Request $request
+    ): Response {
         abort_unless(
             $request->user()->can('view users'),
             403
@@ -49,49 +50,67 @@ class UserController extends Controller
             ])
             ->when(
                 $filters['search'] ?? null,
-                function ($query, string $search): void {
-                    $query->where(function ($query) use ($search): void {
-                        $query
-                            ->where(
-                                'name',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhere(
-                                'email',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhereHas(
-                                'assignedZone',
-                                function ($query) use ($search): void {
-                                    $query
-                                        ->where(
-                                            'name',
-                                            'like',
-                                            "%{$search}%"
-                                        )
-                                        ->orWhere(
-                                            'code',
-                                            'like',
-                                            "%{$search}%"
-                                        );
-                                }
-                            );
-                    });
+                function (
+                    $query,
+                    string $search
+                ): void {
+                    $query->where(
+                        function ($query) use (
+                            $search
+                        ): void {
+                            $query
+                                ->where(
+                                    'name',
+                                    'like',
+                                    "%{$search}%"
+                                )
+                                ->orWhere(
+                                    'email',
+                                    'like',
+                                    "%{$search}%"
+                                )
+                                ->orWhereHas(
+                                    'assignedZone',
+                                    function ($query) use (
+                                        $search
+                                    ): void {
+                                        $query
+                                            ->where(
+                                                'name',
+                                                'like',
+                                                "%{$search}%"
+                                            )
+                                            ->orWhere(
+                                                'code',
+                                                'like',
+                                                "%{$search}%"
+                                            );
+                                    }
+                                );
+                        }
+                    );
                 }
             )
             ->when(
                 $filters['role'] ?? null,
-                fn ($query, string $role) => $query->role($role)
+                fn (
+                    $query,
+                    string $role
+                ) => $query->role($role)
             )
             ->when(
                 ($filters['status'] ?? null) === 'active',
-                fn ($query) => $query->where('is_active', true)
+                fn ($query) => $query->where(
+                    'is_active',
+                    true
+                )
             )
             ->when(
                 ($filters['status'] ?? null) === 'inactive',
-                fn ($query) => $query->where('is_active', false)
+                fn ($query) => $query->where(
+                    'is_active',
+                    false
+                )
             )
             ->latest()
             ->paginate(15)
@@ -102,26 +121,41 @@ class UserController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'is_active' => $user->is_active,
-                    'email_verified_at' => $user->email_verified_at
+                    'email_verified_at' => $user
+                        ->email_verified_at
                         ?->toDateTimeString(),
-                    'last_login_at' => $user->last_login_at
+                    'last_login_at' => $user
+                        ->last_login_at
                         ?->toDateTimeString(),
-                    'created_at' => $user->created_at
+                    'created_at' => $user
+                        ->created_at
                         ?->toDateTimeString(),
-                    'roles' => $user->roles
+                    'roles' => $user
+                        ->roles
                         ->pluck('name')
                         ->values(),
-                    'assigned_zone' => $user->assignedZone
+                    'assigned_zone' => $user
+                        ->assignedZone
                             ? [
-                                'id' => $user->assignedZone->id,
-                                'name' => $user->assignedZone->name,
-                                'code' => $user->assignedZone->code,
+                                'id' => $user
+                                    ->assignedZone
+                                    ->id,
+                                'name' => $user
+                                    ->assignedZone
+                                    ->name,
+                                'code' => $user
+                                    ->assignedZone
+                                    ->code,
                             ]
                             : null,
                     'creator' => $user->creator
                             ? [
-                                'id' => $user->creator->id,
-                                'name' => $user->creator->name,
+                                'id' => $user
+                                    ->creator
+                                    ->id,
+                                'name' => $user
+                                    ->creator
+                                    ->name,
                             ]
                             : null,
                 ]
@@ -168,17 +202,20 @@ class UserController extends Controller
 
                 $user = User::create([
                     'name' => $validated['name'],
-                    'email' => $validated['email'],
+                    'email' => strtolower(
+                        $validated['email']
+                    ),
                     'password' => $validated['password'],
                     'is_active' => $validated['is_active'],
-                    'email_verified_at' => $validated['email_verified']
-                            ? now()
-                            : null,
-                    'assigned_zone_id' => $this->resolveAssignedZoneId(
-                        $role,
-                        $validated
-                    ),
-                    'created_by' => $request->user()->id,
+                    'email_verified_at' => now(),
+                    'assigned_zone_id' =>
+                        $this->resolveAssignedZoneId(
+                            $role,
+                            $validated
+                        ),
+                    'created_by' => $request
+                        ->user()
+                        ->id,
                 ]);
 
                 $user->syncRoles([
@@ -188,7 +225,9 @@ class UserController extends Controller
         );
 
         return redirect()
-            ->route('admin.users.index')
+            ->route(
+                'admin.users.index'
+            )
             ->with(
                 'success',
                 'User account created successfully.'
@@ -219,13 +258,17 @@ class UserController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'is_active' => $user->is_active,
-                    'email_verified_at' => $user->email_verified_at
+                    'email_verified_at' => $user
+                        ->email_verified_at
                         ?->toDateTimeString(),
-                    'last_login_at' => $user->last_login_at
+                    'last_login_at' => $user
+                        ->last_login_at
                         ?->toDateTimeString(),
-                    'created_at' => $user->created_at
+                    'created_at' => $user
+                        ->created_at
                         ?->toDateTimeString(),
-                    'roles' => $user->roles
+                    'roles' => $user
+                        ->roles
                         ->pluck('name')
                         ->values(),
                     'permissions' => $user
@@ -233,18 +276,31 @@ class UserController extends Controller
                         ->pluck('name')
                         ->sort()
                         ->values(),
-                    'assigned_zone' => $user->assignedZone
+                    'assigned_zone' => $user
+                        ->assignedZone
                             ? [
-                                'id' => $user->assignedZone->id,
-                                'name' => $user->assignedZone->name,
-                                'code' => $user->assignedZone->code,
-                                'district' => $user->assignedZone->district,
+                                'id' => $user
+                                    ->assignedZone
+                                    ->id,
+                                'name' => $user
+                                    ->assignedZone
+                                    ->name,
+                                'code' => $user
+                                    ->assignedZone
+                                    ->code,
+                                'district' => $user
+                                    ->assignedZone
+                                    ->district,
                             ]
                             : null,
                     'creator' => $user->creator
                             ? [
-                                'name' => $user->creator->name,
-                                'email' => $user->creator->email,
+                                'name' => $user
+                                    ->creator
+                                    ->name,
+                                'email' => $user
+                                    ->creator
+                                    ->email,
                             ]
                             : null,
                 ],
@@ -273,12 +329,13 @@ class UserController extends Controller
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->roles
+                    'role' => $user
+                        ->roles
                         ->first()
                         ?->name,
                     'is_active' => $user->is_active,
-                    'email_verified' => $user->email_verified_at !== null,
-                    'assigned_zone_id' => $user->assigned_zone_id,
+                    'assigned_zone_id' =>
+                        $user->assigned_zone_id,
                 ],
                 'roles' => $this->roles(),
                 'zones' => $this->zones(),
@@ -308,18 +365,18 @@ class UserController extends Controller
 
                 $user->update([
                     'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'is_active' => $validated['is_active'],
-                    'email_verified_at' => $validated['email_verified']
-                            ? (
-                                $user->email_verified_at
-                                ?? now()
-                            )
-                            : null,
-                    'assigned_zone_id' => $this->resolveAssignedZoneId(
-                        $role,
-                        $validated
+                    'email' => strtolower(
+                        $validated['email']
                     ),
+                    'is_active' => $validated['is_active'],
+                    'email_verified_at' =>
+                        $user->email_verified_at
+                        ?? now(),
+                    'assigned_zone_id' =>
+                        $this->resolveAssignedZoneId(
+                            $role,
+                            $validated
+                        ),
                 ]);
 
                 $user->syncRoles([
@@ -329,7 +386,9 @@ class UserController extends Controller
         );
 
         return redirect()
-            ->route('admin.users.index')
+            ->route(
+                'admin.users.index'
+            )
             ->with(
                 'success',
                 'User account updated successfully.'
@@ -345,7 +404,9 @@ class UserController extends Controller
             403
         );
 
-        if ($request->user()->is($user)) {
+        if (
+            $request->user()->is($user)
+        ) {
             return back()->with(
                 'error',
                 'You cannot delete your own account.'
@@ -365,7 +426,9 @@ class UserController extends Controller
         $user->delete();
 
         return redirect()
-            ->route('admin.users.index')
+            ->route(
+                'admin.users.index'
+            )
             ->with(
                 'success',
                 'User account deleted successfully.'
@@ -377,7 +440,9 @@ class UserController extends Controller
         User $user
     ): RedirectResponse {
         $user->update([
-            'password' => $request->validated('password'),
+            'password' => $request->validated(
+                'password'
+            ),
         ]);
 
         return back()->with(
@@ -424,17 +489,24 @@ class UserController extends Controller
         string $role,
         array $validated
     ): ?int {
-        if ($role !== 'Zonal Director') {
+        if (
+            $role !== 'Zonal Director'
+        ) {
             return null;
         }
 
-        return (int) $validated['assigned_zone_id'];
+        return (int) $validated[
+            'assigned_zone_id'
+        ];
     }
 
     private function roles()
     {
         return Role::query()
-            ->where('guard_name', 'web')
+            ->where(
+                'guard_name',
+                'web'
+            )
             ->orderBy('name')
             ->pluck('name');
     }
@@ -442,7 +514,10 @@ class UserController extends Controller
     private function zones()
     {
         return Zone::query()
-            ->where('is_active', true)
+            ->where(
+                'is_active',
+                true
+            )
             ->orderBy('name')
             ->get([
                 'id',
@@ -456,7 +531,10 @@ class UserController extends Controller
     {
         return User::query()
             ->role('Super Admin')
-            ->where('is_active', true)
+            ->where(
+                'is_active',
+                true
+            )
             ->count();
     }
 }

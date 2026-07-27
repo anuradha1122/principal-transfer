@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,7 +10,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable
 {
     use HasFactory, HasRoles, Notifiable;
 
@@ -21,6 +20,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
+        'email_verified_at',
         'is_active',
         'last_login_at',
         'assigned_zone_id',
@@ -60,12 +60,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function principalProfile(): HasOne
     {
-        return $this->hasOne(PrincipalProfile::class);
+        return $this->hasOne(
+            PrincipalProfile::class
+        );
     }
 
     public function assignedZone(): BelongsTo
     {
-        return $this->belongsTo(Zone::class, 'assigned_zone_id');
+        return $this->belongsTo(
+            Zone::class,
+            'assigned_zone_id'
+        );
     }
 
     public function isSuperAdmin(): bool
@@ -85,6 +90,9 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function reviewedTransferAppeals(): HasMany
     {
-        return $this->hasMany(TransferAppeal::class, 'reviewer_id');
+        return $this->hasMany(
+            TransferAppeal::class,
+            'reviewer_id'
+        );
     }
 }

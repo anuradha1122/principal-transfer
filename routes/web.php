@@ -172,7 +172,6 @@ Route::middleware('auth')
 
 Route::middleware([
     'auth',
-    'verified',
     'role:Zonal Director|Super Admin',
 ])
     ->prefix('zonal')
@@ -276,13 +275,12 @@ Route::middleware([
 
 /*
 |--------------------------------------------------------------------------
-| Authenticated and Verified Routes
+| Authenticated Routes
 |--------------------------------------------------------------------------
 */
 
 Route::middleware([
     'auth',
-    'verified',
 ])
     ->group(function (): void {
         /*

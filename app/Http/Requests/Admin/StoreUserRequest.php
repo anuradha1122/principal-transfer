@@ -19,10 +19,8 @@ class StoreUserRequest extends FormRequest
     {
         $this->merge([
             'assigned_zone_id' => $this->filled('assigned_zone_id')
-                    ? (int) $this->input(
-                        'assigned_zone_id'
-                    )
-                    : null,
+                ? (int) $this->input('assigned_zone_id')
+                : null,
         ]);
     }
 
@@ -82,19 +80,17 @@ class StoreUserRequest extends FormRequest
                 'required',
                 'boolean',
             ],
-
-            'email_verified' => [
-                'required',
-                'boolean',
-            ],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'assigned_zone_id.required' => 'An assigned Zone is required for a Zonal Director.',
-            'assigned_zone_id.exists' => 'The selected Zone is invalid or inactive.',
+            'assigned_zone_id.required' =>
+                'An assigned Zone is required for a Zonal Director.',
+
+            'assigned_zone_id.exists' =>
+                'The selected Zone is invalid or inactive.',
         ];
     }
 }

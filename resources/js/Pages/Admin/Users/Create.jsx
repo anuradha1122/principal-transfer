@@ -20,7 +20,6 @@ export default function Create({
         role: '',
         assigned_zone_id: '',
         is_active: true,
-        email_verified: true,
     });
 
     const submit = (event) => {

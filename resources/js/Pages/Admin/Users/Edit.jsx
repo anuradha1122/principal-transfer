@@ -26,9 +26,6 @@ export default function Edit({
         is_active: Boolean(
             account.is_active
         ),
-        email_verified: Boolean(
-            account.email_verified
-        ),
     });
 
     const passwordForm = useForm({

@@ -287,7 +287,9 @@ export default function UserForm({
                     </h2>
 
                     <p className="mt-2 text-sm leading-6 text-slate-600">
-                        This officer will have Province-wide access to transfer applications from all Zones.
+                        This officer will have Province-wide
+                        access to transfer applications from
+                        all Zones.
                     </p>
                 </section>
             )}
@@ -299,12 +301,15 @@ export default function UserForm({
                     </h2>
 
                     <p className="mt-2 text-sm leading-6 text-slate-600">
-                        This officer will have Province-wide access to Provincially approved transfer applications and may record final Board decisions.
+                        This officer will have Province-wide
+                        access to Provincially approved
+                        transfer applications and may record
+                        final Board decisions.
                     </p>
                 </section>
             )}
 
-            <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <label className="flex items-center gap-3">
                     <input
                         type="checkbox"
@@ -329,35 +334,6 @@ export default function UserForm({
 
                         <span className="block text-xs text-slate-500">
                             Inactive users cannot sign in.
-                        </span>
-                    </span>
-                </label>
-
-                <label className="flex items-center gap-3">
-                    <input
-                        type="checkbox"
-                        checked={
-                            Boolean(
-                                data.email_verified
-                            )
-                        }
-                        onChange={(event) =>
-                            setData(
-                                'email_verified',
-                                event.target.checked
-                            )
-                        }
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-
-                    <span>
-                        <span className="block text-sm font-semibold text-slate-800">
-                            Email verified
-                        </span>
-
-                        <span className="block text-xs text-slate-500">
-                            Mark trusted staff accounts as
-                            verified.
                         </span>
                     </span>
                 </label>

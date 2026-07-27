@@ -42,9 +42,13 @@ return new class extends Migration
 
             $table
                 ->enum('school_level', [
-                    'Primary',
-                    'Secondary',
-                    'Primary and Secondary',
+                    'Grade 1-5',
+                    'Grade 1-8',
+                    'Grade 1-11',
+                    'Grade 1-13',
+                    'Grade 6-11',
+                    'Grade 6-13',
+                    'Other'
                 ])
                 ->nullable();
 
