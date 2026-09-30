@@ -113,7 +113,7 @@ export default function AdminTopbar({
                                         </p>
                                     </div>
 
-                                    <Link
+                                    {/* <Link
                                         href={route(
                                             'profile.edit'
                                         )}
@@ -126,7 +126,7 @@ export default function AdminTopbar({
                                     >
                                         <UserRound className="h-4 w-4" />
                                         My Profile
-                                    </Link>
+                                    </Link> */}
 
                                     <Link
                                         href={route(

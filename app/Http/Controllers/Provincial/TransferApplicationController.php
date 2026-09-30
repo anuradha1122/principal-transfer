@@ -21,6 +21,17 @@ class TransferApplicationController extends Controller
         private readonly ProvincialTransferReviewService $reviewService
     ) {}
 
+    /**
+     * Display transfer applications available to the Provincial Director.
+     *
+     * Includes:
+     * - Zonal approved applications
+     * - Zonal rejected applications
+     * - Applications currently under provincial review
+     * - Provincial approved applications
+     * - Provincial rejected applications
+     * - Applications returned to the Zone
+     */
     public function index(
         Request $request
     ): Response {
@@ -56,21 +67,38 @@ class TransferApplicationController extends Controller
             TransferApplication::query()
                 ->with([
                     'originZone:id,name,code',
+
                     'currentSchool:id,name,census_number',
+
                     'transferCycle:id,name,code,transfer_year',
+
                     'zonalReview.reviewer:id,name',
+
                     'provincialReview.reviewer:id,name',
                 ])
+
+                /*
+                 * Provincial Director must be able to see both
+                 * applications approved by the Zonal Director
+                 * and applications rejected by the Zonal Director.
+                 */
                 ->whereIn(
                     'status',
                     [
                         TransferApplication::STATUS_ZONAL_APPROVED,
+                        TransferApplication::STATUS_ZONAL_REJECTED,
+
                         TransferApplication::STATUS_PROVINCIAL_REVIEW,
                         TransferApplication::STATUS_PROVINCIAL_APPROVED,
                         TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                         TransferApplication::STATUS_RETURNED_TO_ZONE,
                     ]
                 )
+
+                /*
+                 * Search
+                 */
                 ->when(
                     $filters['search'] ?? null,
                     function (
@@ -85,21 +113,25 @@ class TransferApplicationController extends Controller
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'principal_name',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'nic',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'employee_number',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhereHas(
                                         'currentSchool',
                                         fn ($schoolQuery) => $schoolQuery->where(
@@ -112,6 +144,10 @@ class TransferApplicationController extends Controller
                         );
                     }
                 )
+
+                /*
+                 * Status filter
+                 */
                 ->when(
                     $filters['status'] ?? null,
                     fn ($query, string $status) => $query->where(
@@ -119,6 +155,10 @@ class TransferApplicationController extends Controller
                         $status
                     )
                 )
+
+                /*
+                 * Zone filter
+                 */
                 ->when(
                     $filters['zone_id'] ?? null,
                     fn ($query, int $zoneId) => $query->where(
@@ -126,6 +166,10 @@ class TransferApplicationController extends Controller
                         $zoneId
                     )
                 )
+
+                /*
+                 * Transfer cycle filter
+                 */
                 ->when(
                     $filters['transfer_cycle_id']
                         ?? null,
@@ -134,8 +178,11 @@ class TransferApplicationController extends Controller
                         $cycleId
                     )
                 )
+
                 ->latest('submitted_at')
+
                 ->paginate(15)
+
                 ->withQueryString();
 
         return Inertia::render(
@@ -145,14 +192,24 @@ class TransferApplicationController extends Controller
 
                 'filters' => $filters,
 
+                /*
+                 * Status options available in the Provincial
+                 * Director application list.
+                 */
                 'statuses' => [
                     TransferApplication::STATUS_ZONAL_APPROVED,
+                    TransferApplication::STATUS_ZONAL_REJECTED,
+
                     TransferApplication::STATUS_PROVINCIAL_REVIEW,
                     TransferApplication::STATUS_PROVINCIAL_APPROVED,
                     TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                     TransferApplication::STATUS_RETURNED_TO_ZONE,
                 ],
 
+                /*
+                 * Zone filter options
+                 */
                 'zones' => Zone::query()
                     ->where(
                         'is_active',
@@ -168,20 +225,36 @@ class TransferApplicationController extends Controller
         );
     }
 
+    /**
+     * Display a single transfer application.
+     */
     public function show(
         Request $request,
         TransferApplication $transferApplication
     ): Response {
         $this->ensureAccess($request);
 
+        /*
+         * Provincial Director can view:
+         *
+         * - Zonal approved
+         * - Zonal rejected
+         * - Provincial review
+         * - Provincial approved
+         * - Provincial rejected
+         * - Returned to Zone
+         */
         abort_unless(
             in_array(
                 $transferApplication->status,
                 [
                     TransferApplication::STATUS_ZONAL_APPROVED,
+                    TransferApplication::STATUS_ZONAL_REJECTED,
+
                     TransferApplication::STATUS_PROVINCIAL_REVIEW,
                     TransferApplication::STATUS_PROVINCIAL_APPROVED,
                     TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                     TransferApplication::STATUS_RETURNED_TO_ZONE,
                 ],
                 true
@@ -208,6 +281,11 @@ class TransferApplicationController extends Controller
 
             'preferences.school.division.zone:id,name,code',
 
+            /*
+             * Important:
+             * Provincial Director can see the complete
+             * Zonal Director review including reviewer details.
+             */
             'zonalReview.reviewer:id,name,email',
 
             'provincialReview.reviewer:id,name,email',
@@ -221,18 +299,34 @@ class TransferApplicationController extends Controller
                 'application' => $transferApplication,
 
                 'can' => [
-                    'start_review' => $transferApplication
-                        ->status
+
+                    /*
+                     * Only ZONAL APPROVED applications can enter
+                     * Provincial Review.
+                     *
+                     * ZONAL REJECTED applications remain visible
+                     * but cannot start provincial processing.
+                     */
+                    'start_review' =>
+                        $transferApplication->status
                         === TransferApplication::STATUS_ZONAL_APPROVED,
 
-                    'decide' => $transferApplication
-                        ->status
+                    /*
+                     * Approval / rejection / return actions
+                     * are only available after provincial
+                     * review has started.
+                     */
+                    'decide' =>
+                        $transferApplication->status
                         === TransferApplication::STATUS_PROVINCIAL_REVIEW,
                 ],
             ]
         );
     }
 
+    /**
+     * Start Provincial Review.
+     */
     public function startReview(
         Request $request,
         TransferApplication $transferApplication
@@ -246,6 +340,20 @@ class TransferApplicationController extends Controller
             403
         );
 
+        /*
+         * Extra controller-level protection.
+         *
+         * A Zonal rejected application is visible to the
+         * Provincial Director, but Provincial Review cannot
+         * be started directly from that rejected status.
+         */
+        abort_unless(
+            $transferApplication->status
+            === TransferApplication::STATUS_ZONAL_APPROVED,
+            422,
+            'Only applications approved by the Zonal Director can start Provincial Review.'
+        );
+
         $this->reviewService->startReview(
             $transferApplication,
             $request->user()
@@ -257,6 +365,9 @@ class TransferApplicationController extends Controller
         );
     }
 
+    /**
+     * Approve application at Provincial level.
+     */
     public function approve(
         ApproveTransferApplicationRequest $request,
         TransferApplication $transferApplication
@@ -278,6 +389,9 @@ class TransferApplicationController extends Controller
             );
     }
 
+    /**
+     * Reject application at Provincial level.
+     */
     public function reject(
         RejectTransferApplicationRequest $request,
         TransferApplication $transferApplication
@@ -299,6 +413,9 @@ class TransferApplicationController extends Controller
             );
     }
 
+    /**
+     * Return application to the Zone.
+     */
     public function returnToZone(
         ReturnTransferApplicationRequest $request,
         TransferApplication $transferApplication
@@ -320,6 +437,9 @@ class TransferApplicationController extends Controller
             );
     }
 
+    /**
+     * Download submitted application PDF.
+     */
     public function downloadPdf(
         Request $request,
         TransferApplication $transferApplication
@@ -347,6 +467,10 @@ class TransferApplicationController extends Controller
         );
     }
 
+    /**
+     * Ensure that only the Provincial Director
+     * or Super Admin can access this controller.
+     */
     private function ensureAccess(
         Request $request
     ): void {

@@ -65,16 +65,34 @@ class TransferApplicationController extends Controller
 
                     'transferBoardDecision.recommendedSchool:id,name,census_number',
                 ])
+
+                /*
+                 * Transfer Board must be able to see:
+                 *
+                 * - Provincial approved applications
+                 * - Provincial rejected applications
+                 * - Applications already under Board review
+                 * - Final Board approved applications
+                 * - Final Board rejected applications
+                 * - Waitlisted applications
+                 *
+                 * Provincial rejected applications remain visible
+                 * for oversight but cannot start Board review.
+                 */
                 ->whereIn(
                     'status',
                     [
                         TransferApplication::STATUS_PROVINCIAL_APPROVED,
+                        TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                         TransferApplication::STATUS_BOARD_REVIEW,
+
                         TransferApplication::STATUS_APPROVED,
                         TransferApplication::STATUS_REJECTED,
                         TransferApplication::STATUS_WAITLISTED,
                     ]
                 )
+
                 ->when(
                     $filters['search'] ?? null,
                     function (
@@ -93,21 +111,25 @@ class TransferApplicationController extends Controller
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'principal_name',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'nic',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhere(
                                         'employee_number',
                                         'like',
                                         "%{$search}%"
                                     )
+
                                     ->orWhereHas(
                                         'currentSchool',
                                         fn (
@@ -128,6 +150,7 @@ class TransferApplicationController extends Controller
                         );
                     }
                 )
+
                 ->when(
                     $filters['status'] ?? null,
                     fn (
@@ -138,6 +161,7 @@ class TransferApplicationController extends Controller
                         $status
                     )
                 )
+
                 ->when(
                     $filters['zone_id'] ?? null,
                     fn (
@@ -148,9 +172,12 @@ class TransferApplicationController extends Controller
                         $zoneId
                     )
                 )
+
                 ->latest('submitted_at')
                 ->latest('id')
+
                 ->paginate(20)
+
                 ->withQueryString();
 
         return Inertia::render(
@@ -162,7 +189,10 @@ class TransferApplicationController extends Controller
 
                 'statuses' => [
                     TransferApplication::STATUS_PROVINCIAL_APPROVED,
+                    TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                     TransferApplication::STATUS_BOARD_REVIEW,
+
                     TransferApplication::STATUS_APPROVED,
                     TransferApplication::STATUS_REJECTED,
                     TransferApplication::STATUS_WAITLISTED,
@@ -189,12 +219,19 @@ class TransferApplicationController extends Controller
     ): Response {
         $this->ensureAccess($request);
 
+        /*
+         * Provincial rejected applications can be viewed
+         * by the Transfer Board but cannot enter Board review.
+         */
         abort_unless(
             in_array(
                 $transferApplication->status,
                 [
                     TransferApplication::STATUS_PROVINCIAL_APPROVED,
+                    TransferApplication::STATUS_PROVINCIAL_REJECTED,
+
                     TransferApplication::STATUS_BOARD_REVIEW,
+
                     TransferApplication::STATUS_APPROVED,
                     TransferApplication::STATUS_REJECTED,
                     TransferApplication::STATUS_WAITLISTED,
@@ -266,6 +303,10 @@ class TransferApplicationController extends Controller
                 ],
 
                 'can' => [
+                    /*
+                     * This should remain false for
+                     * provincial_rejected applications.
+                     */
                     'start_review' => $transferApplication
                         ->canEnterBoardReview(),
 
@@ -287,6 +328,19 @@ class TransferApplicationController extends Controller
                 'review board transfer applications'
             ),
             403
+        );
+
+        /*
+         * Additional server-side protection.
+         *
+         * Only a Provincial approved application
+         * can enter Transfer Board review.
+         */
+        abort_unless(
+            $transferApplication->status
+                === TransferApplication::STATUS_PROVINCIAL_APPROVED,
+            422,
+            'Only applications approved by the Provincial Director can start Transfer Board review.'
         );
 
         $this->reviewService->startReview(

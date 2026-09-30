@@ -3,9 +3,59 @@ import { Link, router } from '@inertiajs/react';
 import {
     Eye,
     Filter,
+    RotateCcw,
     Search,
 } from 'lucide-react';
 import { useState } from 'react';
+
+function formatStatus(status) {
+    if (!status) {
+        return 'Unknown';
+    }
+
+    const labels = {
+        zonal_approved: 'Zonal Approved',
+        zonal_rejected: 'Zonal Rejected',
+        provincial_review: 'Provincial Review',
+        provincial_approved: 'Provincial Approved',
+        provincial_rejected: 'Provincial Rejected',
+        returned_to_zone: 'Returned to Zone',
+    };
+
+    return (
+        labels[status]
+        ?? status
+            .replaceAll('_', ' ')
+            .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    );
+}
+
+function statusClasses(status) {
+    const classes = {
+        zonal_approved:
+            'border border-emerald-200 bg-emerald-50 text-emerald-700',
+
+        zonal_rejected:
+            'border border-red-200 bg-red-50 text-red-700',
+
+        provincial_review:
+            'border border-amber-200 bg-amber-50 text-amber-700',
+
+        provincial_approved:
+            'border border-emerald-200 bg-emerald-50 text-emerald-700',
+
+        provincial_rejected:
+            'border border-red-200 bg-red-50 text-red-700',
+
+        returned_to_zone:
+            'border border-violet-200 bg-violet-50 text-violet-700',
+    };
+
+    return (
+        classes[status]
+        ?? 'border border-slate-200 bg-slate-50 text-slate-700'
+    );
+}
 
 export default function Index({
     applications,
@@ -23,12 +73,27 @@ export default function Index({
         event.preventDefault();
 
         router.get(
-            route(
-                'provincial.transfer-applications.index'
-            ),
+            route('provincial.transfer-applications.index'),
             form,
             {
                 preserveState: true,
+                replace: true,
+            }
+        );
+    };
+
+    const resetFilters = () => {
+        setForm({
+            search: '',
+            status: '',
+            zone_id: '',
+        });
+
+        router.get(
+            route('provincial.transfer-applications.index'),
+            {},
+            {
+                preserveState: false,
                 replace: true,
             }
         );
@@ -44,7 +109,8 @@ export default function Index({
                     </h1>
 
                     <p className="mt-1 text-sm text-slate-500">
-                        Review applications approved by Zonal Directors.
+                        Review Zonal recommendations and view applications
+                        approved or rejected by Zonal Directors.
                     </p>
                 </div>
             }
@@ -63,12 +129,12 @@ export default function Index({
                             <Search className="absolute left-3 top-3 h-5 w-5 text-slate-400" />
 
                             <input
+                                type="text"
                                 value={form.search}
                                 onChange={(event) =>
                                     setForm({
                                         ...form,
-                                        search:
-                                            event.target.value,
+                                        search: event.target.value,
                                     })
                                 }
                                 placeholder="Application number, principal, NIC or school"
@@ -87,8 +153,7 @@ export default function Index({
                             onChange={(event) =>
                                 setForm({
                                     ...form,
-                                    status:
-                                        event.target.value,
+                                    status: event.target.value,
                                 })
                             }
                             className="mt-1 block w-full rounded-xl border-slate-300"
@@ -102,7 +167,7 @@ export default function Index({
                                     key={status}
                                     value={status}
                                 >
-                                    {status}
+                                    {formatStatus(status)}
                                 </option>
                             ))}
                         </select>
@@ -118,8 +183,7 @@ export default function Index({
                             onChange={(event) =>
                                 setForm({
                                     ...form,
-                                    zone_id:
-                                        event.target.value,
+                                    zone_id: event.target.value,
                                 })
                             }
                             className="mt-1 block w-full rounded-xl border-slate-300"
@@ -140,10 +204,19 @@ export default function Index({
                     </div>
                 </div>
 
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex flex-wrap justify-end gap-3">
+                    <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                        <RotateCcw className="h-4 w-4" />
+                        Reset
+                    </button>
+
                     <button
                         type="submit"
-                        className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700"
+                        className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700"
                     >
                         <Filter className="h-4 w-4" />
                         Apply Filters
@@ -161,6 +234,7 @@ export default function Index({
                                     'Principal',
                                     'Current School',
                                     'Zone',
+                                    'Zonal Decision',
                                     'Status',
                                     'Action',
                                 ].map((heading) => (
@@ -174,38 +248,136 @@ export default function Index({
                             </tr>
                         </thead>
 
-                        <tbody className="divide-y divide-slate-100">
-                            {applications.data.map(
-                                (application) => (
+                        <tbody className="divide-y divide-slate-100 bg-white">
+                            {applications.data.map((application) => {
+                                const isZonalRejected =
+                                    application.status
+                                    === 'zonal_rejected';
+
+                                return (
                                     <tr
                                         key={application.id}
-                                        className="hover:bg-slate-50"
+                                        className="transition hover:bg-slate-50"
                                     >
-                                        <td className="px-5 py-4 text-sm font-bold text-slate-900">
-                                            {application.application_number}
+                                        <td className="whitespace-nowrap px-5 py-4">
+                                            <p className="text-sm font-bold text-slate-900">
+                                                {
+                                                    application.application_number
+                                                }
+                                            </p>
+
+                                            {application.transfer_cycle && (
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    {
+                                                        application
+                                                            .transfer_cycle
+                                                            .name
+                                                    }
+                                                </p>
+                                            )}
                                         </td>
 
                                         <td className="px-5 py-4">
                                             <p className="text-sm font-semibold text-slate-900">
-                                                {application.principal_name}
+                                                {
+                                                    application.principal_name
+                                                }
                                             </p>
 
-                                            <p className="text-xs text-slate-500">
+                                            <p className="mt-1 text-xs text-slate-500">
                                                 {application.nic}
                                             </p>
                                         </td>
 
-                                        <td className="px-5 py-4 text-sm text-slate-600">
-                                            {application.current_school?.name}
+                                        <td className="px-5 py-4">
+                                            <p className="text-sm text-slate-700">
+                                                {
+                                                    application
+                                                        .current_school
+                                                        ?.name ?? '—'
+                                                }
+                                            </p>
+
+                                            {application.current_school
+                                                ?.census_number && (
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    Census:{' '}
+                                                    {
+                                                        application
+                                                            .current_school
+                                                            .census_number
+                                                    }
+                                                </p>
+                                            )}
                                         </td>
 
-                                        <td className="px-5 py-4 text-sm text-slate-600">
-                                            {application.origin_zone?.name}
+                                        <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                                            {
+                                                application.origin_zone
+                                                    ?.name ?? '—'
+                                            }
                                         </td>
 
                                         <td className="px-5 py-4">
-                                            <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
-                                                {application.status}
+                                            {application.zonal_review ? (
+                                                <div>
+                                                    <span
+                                                        className={[
+                                                            'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
+                                                            application
+                                                                .zonal_review
+                                                                .decision
+                                                            === 'rejected'
+                                                                ? 'bg-red-50 text-red-700'
+                                                                : application
+                                                                      .zonal_review
+                                                                      .decision
+                                                                  === 'approved'
+                                                                ? 'bg-emerald-50 text-emerald-700'
+                                                                : 'bg-slate-100 text-slate-700',
+                                                        ].join(' ')}
+                                                    >
+                                                        {formatStatus(
+                                                            application
+                                                                .zonal_review
+                                                                .decision
+                                                        )}
+                                                    </span>
+
+                                                    {application
+                                                        .zonal_review
+                                                        .reviewer
+                                                        ?.name && (
+                                                        <p className="mt-1 text-xs text-slate-500">
+                                                            By{' '}
+                                                            {
+                                                                application
+                                                                    .zonal_review
+                                                                    .reviewer
+                                                                    .name
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-sm text-slate-400">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+
+                                        <td className="px-5 py-4">
+                                            <span
+                                                className={[
+                                                    'inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold',
+                                                    statusClasses(
+                                                        application.status
+                                                    ),
+                                                ].join(' ')}
+                                            >
+                                                {formatStatus(
+                                                    application.status
+                                                )}
                                             </span>
                                         </td>
 
@@ -215,29 +387,101 @@ export default function Index({
                                                     'provincial.transfer-applications.show',
                                                     application.id
                                                 )}
-                                                className="inline-flex items-center gap-2 text-sm font-semibold text-violet-700 hover:text-violet-900"
+                                                className={[
+                                                    'inline-flex items-center gap-2 text-sm font-semibold',
+                                                    isZonalRejected
+                                                        ? 'text-slate-700 hover:text-slate-950'
+                                                        : 'text-violet-700 hover:text-violet-900',
+                                                ].join(' ')}
                                             >
                                                 <Eye className="h-4 w-4" />
-                                                Review
+
+                                                {isZonalRejected
+                                                    ? 'View'
+                                                    : 'Review'}
                                             </Link>
                                         </td>
                                     </tr>
-                                )
-                            )}
+                                );
+                            })}
 
                             {applications.data.length === 0 && (
                                 <tr>
                                     <td
-                                        colSpan="6"
-                                        className="px-5 py-12 text-center text-sm text-slate-500"
+                                        colSpan="7"
+                                        className="px-5 py-12 text-center"
                                     >
-                                        No Provincial transfer applications found.
+                                        <div className="mx-auto max-w-md">
+                                            <p className="font-semibold text-slate-700">
+                                                No Provincial transfer
+                                                applications found.
+                                            </p>
+
+                                            <p className="mt-1 text-sm text-slate-500">
+                                                Try changing the search
+                                                criteria or filters.
+                                            </p>
+                                        </div>
                                     </td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
                 </div>
+
+                {applications.links?.length > 3 && (
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 px-5 py-4">
+                        <p className="text-sm text-slate-500">
+                            Showing{' '}
+                            <span className="font-semibold text-slate-700">
+                                {applications.from ?? 0}
+                            </span>{' '}
+                            to{' '}
+                            <span className="font-semibold text-slate-700">
+                                {applications.to ?? 0}
+                            </span>{' '}
+                            of{' '}
+                            <span className="font-semibold text-slate-700">
+                                {applications.total ?? 0}
+                            </span>{' '}
+                            applications
+                        </p>
+
+                        <div className="flex flex-wrap gap-1">
+                            {applications.links.map((link, index) => {
+                                if (!link.url) {
+                                    return (
+                                        <span
+                                            key={index}
+                                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400"
+                                            dangerouslySetInnerHTML={{
+                                                __html: link.label,
+                                            }}
+                                        />
+                                    );
+                                }
+
+                                return (
+                                    <Link
+                                        key={index}
+                                        href={link.url}
+                                        preserveScroll
+                                        preserveState
+                                        className={[
+                                            'rounded-lg border px-3 py-2 text-sm font-medium transition',
+                                            link.active
+                                                ? 'border-violet-600 bg-violet-600 text-white'
+                                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                                        ].join(' ')}
+                                        dangerouslySetInnerHTML={{
+                                            __html: link.label,
+                                        }}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
             </div>
         </AdminLayout>
     );

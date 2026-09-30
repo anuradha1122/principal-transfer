@@ -1166,7 +1166,7 @@ class SchoolSeeder extends Seeder
             );
 
         foreach ($schools as $schoolData) {
-            $schoolData['division_id'] = $division->id;
+            //$schoolData['division_id'] = $division->id;
 
             $schoolData['mediums'] = $this->normalizeMediums(
                 $schoolData['mediums'] ?? null
